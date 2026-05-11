@@ -1,0 +1,140 @@
+const { Application, JobOffer, StudentProfile, CompanyProfile, Notification, User } = require('../models');
+
+const apply = async (req, res, next) => {
+  try {
+    const student = await StudentProfile.findOne({ where: { userId: req.user.id } });
+    if (!student) return res.status(404).json({ message: 'Perfil de estudiante no encontrado.' });
+
+    const offer = await JobOffer.findByPk(req.params.id, {
+      include: [{ model: CompanyProfile, as: 'company' }],
+    });
+
+    if (!offer || !offer.isActive) {
+      return res.status(404).json({ message: 'Oferta no encontrada.' });
+    }
+
+    const existing = await Application.findOne({
+      where: { studentId: student.id, jobOfferId: offer.id },
+    });
+
+    if (existing) {
+      return res.status(409).json({ message: 'Ya te postulaste a esta oferta.' });
+    }
+
+    const application = await Application.create({
+      studentId: student.id,
+      jobOfferId: offer.id,
+      coverLetter: req.body.coverLetter,
+    });
+
+    const companyUser = await User.findByPk(offer.company.userId);
+    await Notification.create({
+      userId: companyUser.id,
+      type: 'application_update',
+      title: 'Nueva postulación recibida',
+      message: `${student.firstName} ${student.lastName} se postuló a "${offer.title}".`,
+      relatedId: application.id,
+    });
+
+    return res.status(201).json({ message: 'Postulación enviada exitosamente.', application });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const getMyApplications = async (req, res, next) => {
+  try {
+    const student = await StudentProfile.findOne({ where: { userId: req.user.id } });
+    if (!student) return res.status(404).json({ message: 'Perfil de estudiante no encontrado.' });
+
+    const { page = 1, limit = 10 } = req.query;
+    const offset = (page - 1) * limit;
+
+    const { count, rows } = await Application.findAndCountAll({
+      where: { studentId: student.id },
+      include: [{
+        model: JobOffer,
+        as: 'jobOffer',
+        include: [{ model: CompanyProfile, as: 'company', attributes: ['companyName', 'logoPath'] }],
+      }],
+      order: [['createdAt', 'DESC']],
+      limit: parseInt(limit),
+      offset: parseInt(offset),
+    });
+
+    return res.status(200).json({
+      total: count,
+      page: parseInt(page),
+      totalPages: Math.ceil(count / limit),
+      applications: rows,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const getOfferApplications = async (req, res, next) => {
+  try {
+    const company = await CompanyProfile.findOne({ where: { userId: req.user.id } });
+    if (!company) return res.status(404).json({ message: 'Perfil de empresa no encontrado.' });
+
+    const offer = await JobOffer.findByPk(req.params.id);
+
+    if (!offer || offer.companyId !== company.id) {
+      return res.status(404).json({ message: 'Oferta no encontrada.' });
+    }
+
+    const applications = await Application.findAll({
+      where: { jobOfferId: offer.id },
+      include: [{ model: StudentProfile, as: 'student', attributes: ['firstName', 'lastName', 'career', 'studyYear', 'city', 'cvPath'] }],
+      order: [['createdAt', 'DESC']],
+    });
+
+    return res.status(200).json({ applications });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const updateApplicationStatus = async (req, res, next) => {
+  try {
+    const company = await CompanyProfile.findOne({ where: { userId: req.user.id } });
+    if (!company) return res.status(404).json({ message: 'Perfil de empresa no encontrado.' });
+
+    const application = await Application.findByPk(req.params.applicationId, {
+      include: [
+        { model: JobOffer, as: 'jobOffer' },
+        { model: StudentProfile, as: 'student' },
+      ],
+    });
+
+    if (!application || application.jobOffer.companyId !== company.id) {
+      return res.status(404).json({ message: 'Postulación no encontrada.' });
+    }
+
+    await application.update({ status: req.body.status });
+
+    const statusMessages = {
+      reviewing: 'Tu postulación está siendo revisada.',
+      accepted: '¡Felicitaciones! Tu postulación fue aceptada.',
+      rejected: 'Tu postulación no fue seleccionada en esta ocasión.',
+    };
+
+    if (statusMessages[req.body.status]) {
+      const studentUser = await User.findByPk(application.student.userId);
+      await Notification.create({
+        userId: studentUser.id,
+        type: 'application_update',
+        title: 'Actualización de tu postulación',
+        message: `${application.jobOffer.title}: ${statusMessages[req.body.status]}`,
+        relatedId: application.id,
+      });
+    }
+
+    return res.status(200).json({ message: 'Estado actualizado exitosamente.', application });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { apply, getMyApplications, getOfferApplications, updateApplicationStatus };

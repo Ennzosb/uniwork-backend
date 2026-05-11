@@ -1,0 +1,45 @@
+const express = require('express');
+const router = express.Router();
+const Joi = require('joi');
+const multer = require('multer');
+const path = require('path');
+const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const validate = require('../middlewares/validate.middleware');
+const { getProfile, updateProfile, getMyOffers, searchCandidates, uploadLogo } = require('../controllers/company.controller');
+
+const logoStorage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, 'uploads/logos/'),
+  filename: (req, file, cb) => {
+    const unique = `logo-${req.user.id}-${Date.now()}${path.extname(file.originalname)}`;
+    cb(null, unique);
+  },
+});
+
+const uploadLogo_multer = multer({
+  storage: logoStorage,
+  limits: { fileSize: 2 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+    if (allowed.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Solo se permiten imágenes JPG, PNG o WEBP.'));
+    }
+  },
+});
+
+const updateProfileSchema = Joi.object({
+  companyName: Joi.string().min(1).max(100),
+  description: Joi.string().max(1000).allow('', null),
+  website: Joi.string().uri().allow('', null),
+  city: Joi.string().max(100).allow('', null),
+  contactEmail: Joi.string().email().allow('', null),
+}).min(1).messages({ 'object.min': 'Debe enviar al menos un campo para actualizar.' });
+
+router.get('/profile', authenticate, authorize('company'), getProfile);
+router.put('/profile', authenticate, authorize('company'), validate(updateProfileSchema), updateProfile);
+router.post('/profile/logo', authenticate, authorize('company'), uploadLogo_multer.single('logo'), uploadLogo);
+router.get('/my-offers', authenticate, authorize('company'), getMyOffers);
+router.get('/candidates', authenticate, authorize('company'), searchCandidates);
+
+module.exports = router;
