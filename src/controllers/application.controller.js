@@ -1,4 +1,5 @@
 const { Application, JobOffer, StudentProfile, CompanyProfile, Notification, User } = require('../models');
+const parsePagination = require('../middlewares/pagination.helper');
 
 const apply = async (req, res, next) => {
   try {
@@ -13,6 +14,10 @@ const apply = async (req, res, next) => {
       return res.status(404).json({ message: 'Oferta no encontrada.' });
     }
 
+    if (offer.expiresAt && offer.expiresAt < new Date()) {
+      return res.status(404).json({ message: 'Oferta no encontrada.' });
+    }
+
     const existing = await Application.findOne({
       where: { studentId: student.id, jobOfferId: offer.id },
     });
@@ -24,7 +29,7 @@ const apply = async (req, res, next) => {
     const application = await Application.create({
       studentId: student.id,
       jobOfferId: offer.id,
-      coverLetter: req.body.coverLetter,
+      coverLetter: req.body.coverLetter || null,
     });
 
     const companyUser = await User.findByPk(offer.company.userId);
@@ -47,8 +52,7 @@ const getMyApplications = async (req, res, next) => {
     const student = await StudentProfile.findOne({ where: { userId: req.user.id } });
     if (!student) return res.status(404).json({ message: 'Perfil de estudiante no encontrado.' });
 
-    const { page = 1, limit = 10 } = req.query;
-    const offset = (page - 1) * limit;
+    const { page, limit, offset } = parsePagination(req.query);
 
     const { count, rows } = await Application.findAndCountAll({
       where: { studentId: student.id },
@@ -58,13 +62,13 @@ const getMyApplications = async (req, res, next) => {
         include: [{ model: CompanyProfile, as: 'company', attributes: ['companyName', 'logoPath'] }],
       }],
       order: [['createdAt', 'DESC']],
-      limit: parseInt(limit),
-      offset: parseInt(offset),
+      limit,
+      offset,
     });
 
     return res.status(200).json({
       total: count,
-      page: parseInt(page),
+      page,
       totalPages: Math.ceil(count / limit),
       applications: rows,
     });
@@ -86,7 +90,7 @@ const getOfferApplications = async (req, res, next) => {
 
     const applications = await Application.findAll({
       where: { jobOfferId: offer.id },
-      include: [{ model: StudentProfile, as: 'student', attributes: ['firstName', 'lastName', 'career', 'studyYear', 'city', 'cvPath'] }],
+      include: [{ model: StudentProfile, as: 'student', attributes: ['firstName', 'lastName', 'career', 'studyYear', 'city'] }],
       order: [['createdAt', 'DESC']],
     });
 

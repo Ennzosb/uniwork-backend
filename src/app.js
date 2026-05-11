@@ -21,28 +21,43 @@ const app = express();
 
 app.use(helmet());
 
+const allowedOrigins = process.env.ALLOWED_ORIGINS
+  ? process.env.ALLOWED_ORIGINS.split(',')
+  : ['http://localhost:5173', 'http://localhost:3000'];
+
 app.use(cors({
-  origin: ['http://localhost:5173', 'http://localhost:3000'],
+  origin: (origin, callback) => {
+    // Permitir requests sin origin (Postman, mobile apps)
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.includes(origin)) return callback(null, true);
+    callback(new Error('Origin no permitido por CORS.'));
+  },
   credentials: true,
 }));
 
-// Rate limit global: 200 requests por IP cada 15 minutos
+// Rate limit global
 const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 200,
   message: { error: 'Demasiadas solicitudes. Intentá de nuevo en 15 minutos.' },
+  standardHeaders: true,
+  legacyHeaders: false,
 });
 
-// Rate limit estricto solo para auth
+// Rate limit estricto para auth
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
   message: { error: 'Demasiados intentos. Intentá de nuevo en 15 minutos.' },
+  standardHeaders: true,
+  legacyHeaders: false,
 });
 
 app.use(globalLimiter);
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// JSON limit bajo (100kb) — los archivos van por multipart/form-data con multer
+app.use(express.json({ limit: '100kb' }));
+app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 
 // Uploads protegidos: requiere token válido
 app.use('/uploads', authenticate, express.static(path.join(__dirname, '../uploads')));

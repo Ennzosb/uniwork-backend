@@ -1,4 +1,5 @@
 const { SavedOffer, JobOffer, StudentProfile, CompanyProfile } = require('../models');
+const parsePagination = require('../middlewares/pagination.helper');
 
 const saveOffer = async (req, res, next) => {
   try {
@@ -52,8 +53,7 @@ const getSavedOffers = async (req, res, next) => {
     const student = await StudentProfile.findOne({ where: { userId: req.user.id } });
     if (!student) return res.status(404).json({ message: 'Perfil de estudiante no encontrado.' });
 
-    const { page = 1, limit = 10 } = req.query;
-    const offset = (page - 1) * limit;
+    const { page, limit, offset } = parsePagination(req.query);
 
     const { count, rows } = await SavedOffer.findAndCountAll({
       where: { studentId: student.id },
@@ -63,13 +63,13 @@ const getSavedOffers = async (req, res, next) => {
         include: [{ model: CompanyProfile, as: 'company', attributes: ['companyName', 'logoPath'] }],
       }],
       order: [['createdAt', 'DESC']],
-      limit: parseInt(limit),
-      offset: parseInt(offset),
+      limit,
+      offset,
     });
 
     return res.status(200).json({
       total: count,
-      page: parseInt(page),
+      page,
       totalPages: Math.ceil(count / limit),
       saved: rows,
     });

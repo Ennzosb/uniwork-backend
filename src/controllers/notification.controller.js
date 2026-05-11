@@ -1,20 +1,20 @@
 const { Notification } = require('../models');
+const parsePagination = require('../middlewares/pagination.helper');
 
 const getNotifications = async (req, res, next) => {
   try {
-    const { page = 1, limit = 20 } = req.query;
-    const offset = (page - 1) * limit;
+    const { page, limit, offset } = parsePagination(req.query);
 
     const { count, rows } = await Notification.findAndCountAll({
       where: { userId: req.user.id },
       order: [['createdAt', 'DESC']],
-      limit: parseInt(limit),
-      offset: parseInt(offset),
+      limit,
+      offset,
     });
 
     return res.status(200).json({
       total: count,
-      page: parseInt(page),
+      page,
       totalPages: Math.ceil(count / limit),
       notifications: rows,
     });

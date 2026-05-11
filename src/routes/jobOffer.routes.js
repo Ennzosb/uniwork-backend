@@ -10,7 +10,7 @@ const offerSchema = Joi.object({
     'any.required': 'El título es requerido.',
     'string.min': 'El título debe tener al menos 3 caracteres.',
   }),
-  description: Joi.string().min(10).required().messages({
+  description: Joi.string().min(10).max(5000).required().messages({
     'any.required': 'La descripción es requerida.',
     'string.min': 'La descripción debe tener al menos 10 caracteres.',
   }),
@@ -28,10 +28,12 @@ const offerSchema = Joi.object({
     'any.required': 'La categoría es requerida.',
   }),
   salary: Joi.string().max(50).allow('', null),
-  tags: Joi.array().items(Joi.string()).max(10),
+  tags: Joi.array().items(Joi.string().max(30)).max(10),
   acceptsNoExperience: Joi.boolean(),
   acceptsStudents: Joi.boolean(),
-  expiresAt: Joi.date().allow(null),
+  expiresAt: Joi.date().min('now').allow(null).messages({
+    'date.min': 'La fecha de expiración debe ser futura.',
+  }),
 });
 
 const updateOfferSchema = offerSchema.fork(

@@ -1,5 +1,6 @@
 const { User, StudentProfile, CompanyProfile, JobOffer, Application, Report } = require('../models');
 const { Op } = require('sequelize');
+const parsePagination = require('../middlewares/pagination.helper');
 
 const getStats = async (req, res, next) => {
   try {
@@ -19,19 +20,19 @@ const getStats = async (req, res, next) => {
 
 const getUsers = async (req, res, next) => {
   try {
-    const { role, page = 1, limit = 20 } = req.query;
+    const { role } = req.query;
+    const { page, limit, offset } = parsePagination(req.query);
     const where = role ? { role } : {};
-    const offset = (page - 1) * limit;
 
     const { count, rows } = await User.findAndCountAll({
       where,
       attributes: { exclude: ['password'] },
-      limit: parseInt(limit),
-      offset: parseInt(offset),
+      limit,
+      offset,
       order: [['createdAt', 'DESC']],
     });
 
-    return res.status(200).json({ total: count, users: rows });
+    return res.status(200).json({ total: count, page, totalPages: Math.ceil(count / limit), users: rows });
   } catch (error) {
     next(error);
   }
@@ -39,15 +40,31 @@ const getUsers = async (req, res, next) => {
 
 const toggleUserStatus = async (req, res, next) => {
   try {
+    if (parseInt(req.params.id) === req.user.id) {
+      return res.status(400).json({ message: 'No podés modificar tu propia cuenta.' });
+    }
+
     const user = await User.findByPk(req.params.id);
 
     if (!user) {
       return res.status(404).json({ message: 'Usuario no encontrado.' });
     }
 
-    await user.update({ isActive: !user.isActive });
+    if (user.role === 'admin') {
+      return res.status(400).json({ message: 'No podés suspender a otro administrador.' });
+    }
 
-    const action = user.isActive ? 'activada' : 'suspendida';
+    const newStatus = !user.isActive;
+
+    // Si se suspende, invalidar todos sus tokens incrementando tokenVersion
+    if (!newStatus) {
+      user.tokenVersion = (user.tokenVersion || 0) + 1;
+    }
+
+    user.isActive = newStatus;
+    await user.save();
+
+    const action = newStatus ? 'activada' : 'suspendida';
     return res.status(200).json({ message: `Cuenta ${action} exitosamente.` });
   } catch (error) {
     next(error);
@@ -56,6 +73,10 @@ const toggleUserStatus = async (req, res, next) => {
 
 const deleteUser = async (req, res, next) => {
   try {
+    if (parseInt(req.params.id) === req.user.id) {
+      return res.status(400).json({ message: 'No podés eliminar tu propia cuenta.' });
+    }
+
     const user = await User.findByPk(req.params.id);
 
     if (!user) {
@@ -92,17 +113,20 @@ const verifyCompany = async (req, res, next) => {
 
 const getReports = async (req, res, next) => {
   try {
-    const { status = 'pending', page = 1, limit = 20 } = req.query;
-    const offset = (page - 1) * limit;
+    const { status = 'pending' } = req.query;
+    const { page, limit, offset } = parsePagination(req.query);
+
+    const VALID_STATUSES = ['pending', 'resolved', 'dismissed'];
+    const safeStatus = VALID_STATUSES.includes(status) ? status : 'pending';
 
     const { count, rows } = await Report.findAndCountAll({
-      where: { status },
+      where: { status: safeStatus },
       order: [['createdAt', 'DESC']],
-      limit: parseInt(limit),
-      offset: parseInt(offset),
+      limit,
+      offset,
     });
 
-    return res.status(200).json({ total: count, page: parseInt(page), reports: rows });
+    return res.status(200).json({ total: count, page, totalPages: Math.ceil(count / limit), reports: rows });
   } catch (error) {
     next(error);
   }
@@ -110,6 +134,12 @@ const getReports = async (req, res, next) => {
 
 const resolveReport = async (req, res, next) => {
   try {
+    const VALID_STATUSES = ['resolved', 'dismissed'];
+
+    if (!VALID_STATUSES.includes(req.body.status)) {
+      return res.status(400).json({ message: 'Estado inválido. Debe ser resolved o dismissed.' });
+    }
+
     const report = await Report.findByPk(req.params.id);
 
     if (!report) {
@@ -126,9 +156,9 @@ const resolveReport = async (req, res, next) => {
 
 const getAllOffers = async (req, res, next) => {
   try {
-    const { search, category, isActive, page = 1, limit = 20 } = req.query;
+    const { search, category, isActive } = req.query;
+    const { page, limit, offset } = parsePagination(req.query);
     const where = {};
-    const offset = (page - 1) * limit;
 
     if (search) {
       where[Op.or] = [
@@ -144,13 +174,13 @@ const getAllOffers = async (req, res, next) => {
       where,
       include: [{ model: CompanyProfile, as: 'company', attributes: ['companyName', 'city'] }],
       order: [['createdAt', 'DESC']],
-      limit: parseInt(limit),
-      offset: parseInt(offset),
+      limit,
+      offset,
     });
 
     return res.status(200).json({
       total: count,
-      page: parseInt(page),
+      page,
       totalPages: Math.ceil(count / limit),
       offers: rows,
     });

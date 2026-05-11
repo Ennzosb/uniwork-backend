@@ -18,19 +18,19 @@ const logoStorage = multer.diskStorage({
 const uploadLogo_multer = multer({
   storage: logoStorage,
   limits: { fileSize: 2 * 1024 * 1024 },
-  fileFilter: (req, file, cb) => {
+  fileFilter: async (req, file, cb) => {
     const allowed = ['image/jpeg', 'image/png', 'image/webp'];
-    if (allowed.includes(file.mimetype)) {
-      cb(null, true);
-    } else {
-      cb(new Error('Solo se permiten imágenes JPG, PNG o WEBP.'));
+    if (!allowed.includes(file.mimetype)) {
+      return cb(new Error('Solo se permiten imágenes JPG, PNG o WEBP.'));
     }
+    cb(null, true);
   },
 });
 
 const updateProfileSchema = Joi.object({
   companyName: Joi.string().min(1).max(100),
   description: Joi.string().max(1000).allow('', null),
+  industry: Joi.string().max(100).allow('', null),
   website: Joi.string().uri().allow('', null),
   city: Joi.string().max(100).allow('', null),
   contactEmail: Joi.string().email().allow('', null),

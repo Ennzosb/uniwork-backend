@@ -1,11 +1,13 @@
 const { JobOffer, CompanyProfile, StudentProfile, Notification } = require('../models');
 const { Op } = require('sequelize');
+const parsePagination = require('../middlewares/pagination.helper');
 
-// Campos permitidos explícitamente para evitar mass assignment
 const ALLOWED_FIELDS = [
   'title', 'description', 'city', 'modality', 'schedule',
   'salary', 'category', 'tags', 'acceptsNoExperience', 'acceptsStudents', 'expiresAt'
 ];
+
+const NOTIFICATION_LIMIT = 500;
 
 const createOffer = async (req, res, next) => {
   try {
@@ -19,7 +21,6 @@ const createOffer = async (req, res, next) => {
       return res.status(403).json({ message: 'Tu empresa debe ser verificada para publicar ofertas.' });
     }
 
-    // Extraer solo campos permitidos (evita que se envíe isFeatured, companyId, isActive, etc.)
     const allowedData = {};
     ALLOWED_FIELDS.forEach(field => {
       if (req.body[field] !== undefined) allowedData[field] = req.body[field];
@@ -33,6 +34,7 @@ const createOffer = async (req, res, next) => {
     const students = await StudentProfile.findAll({
       where: studentWhere,
       attributes: ['userId'],
+      limit: NOTIFICATION_LIMIT,
     });
 
     if (students.length > 0) {
@@ -54,18 +56,23 @@ const createOffer = async (req, res, next) => {
 
 const getOffers = async (req, res, next) => {
   try {
-    const { search, city, category, acceptsNoExperience, acceptsStudents, schedule, modality, page = 1, limit = 10 } = req.query;
+    const { search, city, category, acceptsNoExperience, acceptsStudents, schedule, modality } = req.query;
+    const { page, limit, offset } = parsePagination(req.query);
 
     const where = {
       isActive: true,
-      [Op.or]: [{ expiresAt: null }, { expiresAt: { [Op.gt]: new Date() } }],
+      [Op.and]: [
+        { [Op.or]: [{ expiresAt: null }, { expiresAt: { [Op.gt]: new Date() } }] }
+      ],
     };
 
     if (search) {
-      where[Op.or] = [
-        { title: { [Op.iLike]: `%${search}%` } },
-        { description: { [Op.iLike]: `%${search}%` } },
-      ];
+      where[Op.and].push({
+        [Op.or]: [
+          { title: { [Op.iLike]: `%${search}%` } },
+          { description: { [Op.iLike]: `%${search}%` } },
+        ]
+      });
     }
 
     if (city) where.city = { [Op.iLike]: `%${city}%` };
@@ -75,19 +82,17 @@ const getOffers = async (req, res, next) => {
     if (schedule) where.schedule = schedule;
     if (modality) where.modality = modality;
 
-    const offset = (page - 1) * limit;
-
     const { count, rows } = await JobOffer.findAndCountAll({
       where,
       include: [{ model: CompanyProfile, as: 'company', attributes: ['companyName', 'logoPath', 'city'] }],
       order: [['isFeatured', 'DESC'], ['createdAt', 'DESC']],
-      limit: parseInt(limit),
-      offset: parseInt(offset),
+      limit,
+      offset,
     });
 
     return res.status(200).json({
       total: count,
-      page: parseInt(page),
+      page,
       totalPages: Math.ceil(count / limit),
       offers: rows,
     });
@@ -106,6 +111,10 @@ const getOfferById = async (req, res, next) => {
       return res.status(404).json({ message: 'Oferta no encontrada.' });
     }
 
+    if (offer.expiresAt && offer.expiresAt < new Date()) {
+      return res.status(404).json({ message: 'Oferta no encontrada.' });
+    }
+
     return res.status(200).json({ offer });
   } catch (error) {
     next(error);
@@ -121,7 +130,6 @@ const updateOffer = async (req, res, next) => {
       return res.status(404).json({ message: 'Oferta no encontrada.' });
     }
 
-    // Extraer solo campos permitidos
     const allowedData = {};
     ALLOWED_FIELDS.forEach(field => {
       if (req.body[field] !== undefined) allowedData[field] = req.body[field];

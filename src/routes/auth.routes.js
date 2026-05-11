@@ -14,22 +14,21 @@ const registerSchema = Joi.object({
     'string.min': 'La contraseña debe tener al menos 6 caracteres.',
     'any.required': 'La contraseña es requerida.',
   }),
-  // 'admin' eliminado: el registro público solo permite student o company
   role: Joi.string().valid('student', 'company').required().messages({
     'any.only': 'El rol debe ser student o company.',
     'any.required': 'El rol es requerido.',
   }),
   firstName: Joi.when('role', {
     is: 'student',
-    then: Joi.string().required().messages({ 'any.required': 'El nombre es requerido.' }),
+    then: Joi.string().min(1).max(50).required().messages({ 'any.required': 'El nombre es requerido.' }),
   }),
   lastName: Joi.when('role', {
     is: 'student',
-    then: Joi.string().required().messages({ 'any.required': 'El apellido es requerido.' }),
+    then: Joi.string().min(1).max(50).required().messages({ 'any.required': 'El apellido es requerido.' }),
   }),
   companyName: Joi.when('role', {
     is: 'company',
-    then: Joi.string().required().messages({ 'any.required': 'El nombre de la empresa es requerido.' }),
+    then: Joi.string().min(1).max(100).required().messages({ 'any.required': 'El nombre de la empresa es requerido.' }),
   }),
 });
 
@@ -47,10 +46,13 @@ const changePasswordSchema = Joi.object({
   currentPassword: Joi.string().required().messages({
     'any.required': 'La contraseña actual es requerida.',
   }),
-  newPassword: Joi.string().min(6).required().messages({
-    'string.min': 'La nueva contraseña debe tener al menos 6 caracteres.',
-    'any.required': 'La nueva contraseña es requerida.',
-  }),
+  newPassword: Joi.string().min(6).required()
+    .invalid(Joi.ref('currentPassword'))
+    .messages({
+      'string.min': 'La nueva contraseña debe tener al menos 6 caracteres.',
+      'any.required': 'La nueva contraseña es requerida.',
+      'any.invalid': 'La nueva contraseña debe ser diferente a la actual.',
+    }),
 });
 
 const deleteAccountSchema = Joi.object({

@@ -1,5 +1,10 @@
 const { CompanyProfile, User, JobOffer, StudentProfile } = require('../models');
 const { Op } = require('sequelize');
+const { fileTypeFromFile } = require('file-type');
+const fs = require('fs');
+const parsePagination = require('../middlewares/pagination.helper');
+
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 const getProfile = async (req, res, next) => {
   try {
@@ -44,19 +49,18 @@ const getMyOffers = async (req, res, next) => {
       return res.status(404).json({ message: 'Perfil no encontrado.' });
     }
 
-    const { page = 1, limit = 10 } = req.query;
-    const offset = (page - 1) * limit;
+    const { page, limit, offset } = parsePagination(req.query);
 
     const { count, rows } = await JobOffer.findAndCountAll({
       where: { companyId: company.id },
       order: [['createdAt', 'DESC']],
-      limit: parseInt(limit),
-      offset: parseInt(offset),
+      limit,
+      offset,
     });
 
     return res.status(200).json({
       total: count,
-      page: parseInt(page),
+      page,
       totalPages: Math.ceil(count / limit),
       offers: rows,
     });
@@ -67,7 +71,8 @@ const getMyOffers = async (req, res, next) => {
 
 const searchCandidates = async (req, res, next) => {
   try {
-    const { career, studyYear, city, availability, page = 1, limit = 10 } = req.query;
+    const { career, studyYear, city, availability } = req.query;
+    const { page, limit, offset } = parsePagination(req.query);
 
     const where = {};
 
@@ -76,19 +81,17 @@ const searchCandidates = async (req, res, next) => {
     if (city) where.city = { [Op.iLike]: `%${city}%` };
     if (availability) where.availability = availability;
 
-    const offset = (page - 1) * limit;
-
     const { count, rows } = await StudentProfile.findAndCountAll({
       where,
       attributes: ['id', 'firstName', 'lastName', 'career', 'studyYear', 'city', 'availability', 'institution', 'bio'],
       order: [['createdAt', 'DESC']],
-      limit: parseInt(limit),
-      offset: parseInt(offset),
+      limit,
+      offset,
     });
 
     return res.status(200).json({
       total: count,
-      page: parseInt(page),
+      page,
       totalPages: Math.ceil(count / limit),
       candidates: rows,
     });
@@ -103,16 +106,33 @@ const uploadLogo = async (req, res, next) => {
       return res.status(400).json({ message: 'No se proporcionó ningún archivo.' });
     }
 
+    // Validar magic bytes reales del archivo
+    const fileType = await fileTypeFromFile(req.file.path);
+    if (!fileType || !ALLOWED_IMAGE_TYPES.includes(fileType.mime)) {
+      fs.unlinkSync(req.file.path);
+      return res.status(400).json({ message: 'El archivo no es una imagen válida.' });
+    }
+
     const profile = await CompanyProfile.findOne({ where: { userId: req.user.id } });
 
     if (!profile) {
+      fs.unlinkSync(req.file.path);
       return res.status(404).json({ message: 'Perfil no encontrado.' });
+    }
+
+    // Eliminar logo anterior si existe
+    if (profile.logoPath) {
+      try { fs.unlinkSync(profile.logoPath); } catch (_) {}
     }
 
     await profile.update({ logoPath: req.file.path });
 
-    return res.status(200).json({ message: 'Logo subido exitosamente.', logoPath: req.file.path });
+    return res.status(200).json({
+      message: 'Logo subido exitosamente.',
+      logoPath: req.file.path,
+    });
   } catch (error) {
+    if (req.file) try { fs.unlinkSync(req.file.path); } catch (_) {}
     next(error);
   }
 };

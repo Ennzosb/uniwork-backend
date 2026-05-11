@@ -26,25 +26,23 @@ const avatarStorage = multer.diskStorage({
 const uploadCV_multer = multer({
   storage: cvStorage,
   limits: { fileSize: 5 * 1024 * 1024 },
-  fileFilter: (req, file, cb) => {
-    if (file.mimetype === 'application/pdf') {
-      cb(null, true);
-    } else {
-      cb(new Error('Solo se permiten archivos PDF.'));
+  fileFilter: async (req, file, cb) => {
+    if (file.mimetype !== 'application/pdf') {
+      return cb(new Error('Solo se permiten archivos PDF.'));
     }
+    cb(null, true);
   },
 });
 
 const uploadAvatar_multer = multer({
   storage: avatarStorage,
   limits: { fileSize: 2 * 1024 * 1024 },
-  fileFilter: (req, file, cb) => {
+  fileFilter: async (req, file, cb) => {
     const allowed = ['image/jpeg', 'image/png', 'image/webp'];
-    if (allowed.includes(file.mimetype)) {
-      cb(null, true);
-    } else {
-      cb(new Error('Solo se permiten imágenes JPG, PNG o WEBP.'));
+    if (!allowed.includes(file.mimetype)) {
+      return cb(new Error('Solo se permiten imágenes JPG, PNG o WEBP.'));
     }
+    cb(null, true);
   },
 });
 
