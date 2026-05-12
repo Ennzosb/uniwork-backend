@@ -3,6 +3,7 @@ const { Op } = require('sequelize');
 const parsePagination = require('../middlewares/pagination.helper');
 
 const VALID_ROLES = ['student', 'company', 'admin'];
+const VALID_CATEGORIES = ['flexible', 'internship'];
 
 const getStats = async (req, res, next) => {
   try {
@@ -175,7 +176,13 @@ const getAllOffers = async (req, res, next) => {
       ];
     }
 
-    if (category) where.category = category;
+    if (category) {
+      if (!VALID_CATEGORIES.includes(category)) {
+        return res.status(400).json({ message: 'Categoría inválida.' });
+      }
+      where.category = category;
+    }
+
     if (isActive !== undefined) where.isActive = isActive === 'true';
 
     const { count, rows } = await JobOffer.findAndCountAll({

@@ -27,11 +27,6 @@ const User = sequelize.define('User', {
     type: DataTypes.BOOLEAN,
     defaultValue: true,
   },
-  isVerified: {
-    type: DataTypes.BOOLEAN,
-    defaultValue: false,
-  },
-  // Permite invalidar tokens anteriores al cambiar contraseña o eliminar cuenta
   tokenVersion: {
     type: DataTypes.INTEGER,
     defaultValue: 0,

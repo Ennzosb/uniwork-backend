@@ -12,7 +12,7 @@ const applySchema = Joi.object({
 });
 
 const updateStatusSchema = Joi.object({
-  status: Joi.string().valid('sent', 'reviewing', 'interview', 'accepted', 'rejected').required().messages({
+  status: Joi.string().valid('reviewing', 'interview', 'accepted', 'rejected').required().messages({
     'any.only': 'Estado inválido.',
     'any.required': 'El estado es requerido.',
   }),
