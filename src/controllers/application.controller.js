@@ -3,6 +3,7 @@ const parsePagination = require('../middlewares/pagination.helper');
 
 const apply = async (req, res, next) => {
   try {
+    console.log('req.body:', req.body)
     const student = await StudentProfile.findOne({ where: { userId: req.user.id } });
     if (!student) return res.status(404).json({ message: 'Perfil de estudiante no encontrado.' });
 
@@ -32,7 +33,6 @@ const apply = async (req, res, next) => {
       coverLetter: req.body.coverLetter || null,
     });
 
-    // Notificación opcional — no falla la postulación si el usuario no existe
     if (offer.company) {
       const companyUser = await User.findByPk(offer.company.userId);
       if (companyUser) {
@@ -130,7 +130,6 @@ const updateApplicationStatus = async (req, res, next) => {
       rejected: 'Tu postulación no fue seleccionada en esta ocasión.',
     };
 
-    // Notificación opcional — no falla si el usuario no existe
     if (statusMessages[req.body.status] && application.student) {
       const studentUser = await User.findByPk(application.student.userId);
       if (studentUser) {

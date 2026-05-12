@@ -1,4 +1,4 @@
-const { CompanyProfile, User, JobOffer, StudentProfile } = require('../models');
+const { CompanyProfile, User, JobOffer, Application, StudentProfile } = require('../models');
 const { Op } = require('sequelize');
 const { fileTypeFromFile } = require('file-type');
 const fs = require('fs');
@@ -58,16 +58,22 @@ const getMyOffers = async (req, res, next) => {
 
     const { count, rows } = await JobOffer.findAndCountAll({
       where: { companyId: company.id },
+      include: [{ model: Application, as: 'applications', attributes: ['id'] }],
       order: [['createdAt', 'DESC']],
       limit,
       offset,
     });
 
+    const offers = rows.map(o => ({
+      ...o.toJSON(),
+      applications_count: o.applications ? o.applications.length : 0,
+    }))
+
     return res.status(200).json({
       total: count,
       page,
       totalPages: Math.ceil(count / limit),
-      offers: rows,
+      offers,
     });
   } catch (error) {
     next(error);
@@ -133,9 +139,7 @@ const uploadLogo = async (req, res, next) => {
 
     await profile.update({ logoPath: req.file.path });
 
-    return res.status(200).json({
-      message: 'Logo subido exitosamente.',
-    });
+    return res.status(200).json({ message: 'Logo subido exitosamente.' });
   } catch (error) {
     if (req.file) try { fs.unlinkSync(req.file.path); } catch (_) {}
     next(error);

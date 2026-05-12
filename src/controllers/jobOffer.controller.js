@@ -15,6 +15,7 @@ const VALID_MODALITIES = ['presential', 'remote', 'hybrid'];
 
 const createOffer = async (req, res, next) => {
   try {
+    console.log('createOffer req.body:', req.body)
     const company = await CompanyProfile.findOne({ where: { userId: req.user.id } });
 
     if (!company) {
@@ -166,7 +167,7 @@ const deleteOffer = async (req, res, next) => {
       return res.status(404).json({ message: 'Oferta no encontrada.' });
     }
 
-    await offer.update({ isActive: false });
+    await offer.destroy();
 
     return res.status(200).json({ message: 'Oferta eliminada exitosamente.' });
   } catch (error) {
