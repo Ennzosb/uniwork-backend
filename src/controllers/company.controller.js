@@ -5,6 +5,7 @@ const fs = require('fs');
 const parsePagination = require('../middlewares/pagination.helper');
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const VALID_AVAILABILITIES = ['morning', 'afternoon', 'night', 'full-time', 'part-time'];
 
 const getProfile = async (req, res, next) => {
   try {
@@ -25,15 +26,19 @@ const getProfile = async (req, res, next) => {
 
 const updateProfile = async (req, res, next) => {
   try {
-    const { companyName, description, industry, city, website, contactEmail } = req.body;
-
     const profile = await CompanyProfile.findOne({ where: { userId: req.user.id } });
 
     if (!profile) {
       return res.status(404).json({ message: 'Perfil no encontrado.' });
     }
 
-    await profile.update({ companyName, description, industry, city, website, contactEmail });
+    const ALLOWED_UPDATE_FIELDS = ['companyName', 'description', 'industry', 'city', 'website', 'contactEmail'];
+    const updateData = {};
+    ALLOWED_UPDATE_FIELDS.forEach(field => {
+      if (req.body[field] !== undefined) updateData[field] = req.body[field];
+    });
+
+    await profile.update(updateData);
 
     return res.status(200).json({ message: 'Perfil actualizado exitosamente.', profile });
   } catch (error) {
@@ -77,9 +82,12 @@ const searchCandidates = async (req, res, next) => {
     const where = {};
 
     if (career) where.career = { [Op.iLike]: `%${career}%` };
-    if (studyYear) where.studyYear = parseInt(studyYear);
+    if (studyYear) {
+      const parsed = parseInt(studyYear);
+      if (!isNaN(parsed) && parsed > 0) where.studyYear = parsed;
+    }
     if (city) where.city = { [Op.iLike]: `%${city}%` };
-    if (availability) where.availability = availability;
+    if (availability && VALID_AVAILABILITIES.includes(availability)) where.availability = availability;
 
     const { count, rows } = await StudentProfile.findAndCountAll({
       where,
@@ -106,7 +114,6 @@ const uploadLogo = async (req, res, next) => {
       return res.status(400).json({ message: 'No se proporcionó ningún archivo.' });
     }
 
-    // Validar magic bytes reales del archivo
     const fileType = await fileTypeFromFile(req.file.path);
     if (!fileType || !ALLOWED_IMAGE_TYPES.includes(fileType.mime)) {
       fs.unlinkSync(req.file.path);
@@ -120,7 +127,6 @@ const uploadLogo = async (req, res, next) => {
       return res.status(404).json({ message: 'Perfil no encontrado.' });
     }
 
-    // Eliminar logo anterior si existe
     if (profile.logoPath) {
       try { fs.unlinkSync(profile.logoPath); } catch (_) {}
     }
@@ -129,7 +135,6 @@ const uploadLogo = async (req, res, next) => {
 
     return res.status(200).json({
       message: 'Logo subido exitosamente.',
-      logoPath: req.file.path,
     });
   } catch (error) {
     if (req.file) try { fs.unlinkSync(req.file.path); } catch (_) {}

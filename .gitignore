@@ -1,3 +1,8 @@
 node_modules/
 .env
-uploads/
+uploads/cvs/*
+uploads/avatars/*
+uploads/logos/*
+!uploads/cvs/.gitkeep
+!uploads/avatars/.gitkeep
+!uploads/logos/.gitkeep

@@ -32,14 +32,19 @@ const apply = async (req, res, next) => {
       coverLetter: req.body.coverLetter || null,
     });
 
-    const companyUser = await User.findByPk(offer.company.userId);
-    await Notification.create({
-      userId: companyUser.id,
-      type: 'application_update',
-      title: 'Nueva postulación recibida',
-      message: `${student.firstName} ${student.lastName} se postuló a "${offer.title}".`,
-      relatedId: application.id,
-    });
+    // Notificación opcional — no falla la postulación si el usuario no existe
+    if (offer.company) {
+      const companyUser = await User.findByPk(offer.company.userId);
+      if (companyUser) {
+        await Notification.create({
+          userId: companyUser.id,
+          type: 'application_update',
+          title: 'Nueva postulación recibida',
+          message: `${student.firstName} ${student.lastName} se postuló a "${offer.title}".`,
+          relatedId: application.id,
+        });
+      }
+    }
 
     return res.status(201).json({ message: 'Postulación enviada exitosamente.', application });
   } catch (error) {
@@ -120,19 +125,23 @@ const updateApplicationStatus = async (req, res, next) => {
 
     const statusMessages = {
       reviewing: 'Tu postulación está siendo revisada.',
+      interview: '¡Te invitamos a una entrevista!',
       accepted: '¡Felicitaciones! Tu postulación fue aceptada.',
       rejected: 'Tu postulación no fue seleccionada en esta ocasión.',
     };
 
-    if (statusMessages[req.body.status]) {
+    // Notificación opcional — no falla si el usuario no existe
+    if (statusMessages[req.body.status] && application.student) {
       const studentUser = await User.findByPk(application.student.userId);
-      await Notification.create({
-        userId: studentUser.id,
-        type: 'application_update',
-        title: 'Actualización de tu postulación',
-        message: `${application.jobOffer.title}: ${statusMessages[req.body.status]}`,
-        relatedId: application.id,
-      });
+      if (studentUser) {
+        await Notification.create({
+          userId: studentUser.id,
+          type: 'application_update',
+          title: 'Actualización de tu postulación',
+          message: `${application.jobOffer.title}: ${statusMessages[req.body.status]}`,
+          relatedId: application.id,
+        });
+      }
     }
 
     return res.status(200).json({ message: 'Estado actualizado exitosamente.', application });

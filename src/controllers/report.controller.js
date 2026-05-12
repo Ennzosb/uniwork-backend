@@ -4,6 +4,10 @@ const createReport = async (req, res, next) => {
   try {
     const { type, targetId, reason } = req.body;
 
+    if (type === 'user' && parseInt(targetId) === req.user.id) {
+      return res.status(400).json({ message: 'No podés reportarte a vos mismo.' });
+    }
+
     const report = await Report.create({
       reportedBy: req.user.id,
       type,

@@ -9,6 +9,10 @@ const ALLOWED_FIELDS = [
 
 const NOTIFICATION_LIMIT = 500;
 
+const VALID_CATEGORIES = ['flexible', 'internship'];
+const VALID_SCHEDULES = ['full-time', 'part-time'];
+const VALID_MODALITIES = ['presential', 'remote', 'hybrid'];
+
 const createOffer = async (req, res, next) => {
   try {
     const company = await CompanyProfile.findOne({ where: { userId: req.user.id } });
@@ -76,11 +80,11 @@ const getOffers = async (req, res, next) => {
     }
 
     if (city) where.city = { [Op.iLike]: `%${city}%` };
-    if (category) where.category = category;
-    if (acceptsNoExperience) where.acceptsNoExperience = acceptsNoExperience === 'true';
-    if (acceptsStudents) where.acceptsStudents = acceptsStudents === 'true';
-    if (schedule) where.schedule = schedule;
-    if (modality) where.modality = modality;
+    if (category && VALID_CATEGORIES.includes(category)) where.category = category;
+    if (schedule && VALID_SCHEDULES.includes(schedule)) where.schedule = schedule;
+    if (modality && VALID_MODALITIES.includes(modality)) where.modality = modality;
+    if (acceptsNoExperience !== undefined) where.acceptsNoExperience = acceptsNoExperience === 'true';
+    if (acceptsStudents !== undefined) where.acceptsStudents = acceptsStudents === 'true';
 
     const { count, rows } = await JobOffer.findAndCountAll({
       where,
@@ -124,6 +128,11 @@ const getOfferById = async (req, res, next) => {
 const updateOffer = async (req, res, next) => {
   try {
     const company = await CompanyProfile.findOne({ where: { userId: req.user.id } });
+
+    if (!company) {
+      return res.status(404).json({ message: 'Perfil de empresa no encontrado.' });
+    }
+
     const offer = await JobOffer.findByPk(req.params.id);
 
     if (!offer || offer.companyId !== company.id) {
@@ -146,6 +155,11 @@ const updateOffer = async (req, res, next) => {
 const deleteOffer = async (req, res, next) => {
   try {
     const company = await CompanyProfile.findOne({ where: { userId: req.user.id } });
+
+    if (!company) {
+      return res.status(404).json({ message: 'Perfil de empresa no encontrado.' });
+    }
+
     const offer = await JobOffer.findByPk(req.params.id);
 
     if (!offer || offer.companyId !== company.id) {

@@ -7,26 +7,33 @@ const { authenticate, authorize } = require('../middlewares/auth.middleware');
 const validate = require('../middlewares/validate.middleware');
 const { getProfile, updateProfile, uploadCV, uploadAvatar } = require('../controllers/student.controller');
 
+const MIME_TO_EXT = {
+  'application/pdf': '.pdf',
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+};
+
 const cvStorage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, 'uploads/cvs/'),
+  destination: (req, file, cb) => cb(null, path.join(__dirname, '../../uploads/cvs/')),
   filename: (req, file, cb) => {
-    const unique = `${req.user.id}-${Date.now()}${path.extname(file.originalname)}`;
-    cb(null, unique);
+    const ext = MIME_TO_EXT[file.mimetype] || '.pdf';
+    cb(null, `${req.user.id}-${Date.now()}${ext}`);
   },
 });
 
 const avatarStorage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, 'uploads/avatars/'),
+  destination: (req, file, cb) => cb(null, path.join(__dirname, '../../uploads/avatars/')),
   filename: (req, file, cb) => {
-    const unique = `avatar-${req.user.id}-${Date.now()}${path.extname(file.originalname)}`;
-    cb(null, unique);
+    const ext = MIME_TO_EXT[file.mimetype] || '.jpg';
+    cb(null, `avatar-${req.user.id}-${Date.now()}${ext}`);
   },
 });
 
 const uploadCV_multer = multer({
   storage: cvStorage,
   limits: { fileSize: 5 * 1024 * 1024 },
-  fileFilter: async (req, file, cb) => {
+  fileFilter: (req, file, cb) => {
     if (file.mimetype !== 'application/pdf') {
       return cb(new Error('Solo se permiten archivos PDF.'));
     }
@@ -37,7 +44,7 @@ const uploadCV_multer = multer({
 const uploadAvatar_multer = multer({
   storage: avatarStorage,
   limits: { fileSize: 2 * 1024 * 1024 },
-  fileFilter: async (req, file, cb) => {
+  fileFilter: (req, file, cb) => {
     const allowed = ['image/jpeg', 'image/png', 'image/webp'];
     if (!allowed.includes(file.mimetype)) {
       return cb(new Error('Solo se permiten imágenes JPG, PNG o WEBP.'));

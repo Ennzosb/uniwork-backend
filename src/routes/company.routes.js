@@ -7,18 +7,24 @@ const { authenticate, authorize } = require('../middlewares/auth.middleware');
 const validate = require('../middlewares/validate.middleware');
 const { getProfile, updateProfile, getMyOffers, searchCandidates, uploadLogo } = require('../controllers/company.controller');
 
+const MIME_TO_EXT = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+};
+
 const logoStorage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, 'uploads/logos/'),
+  destination: (req, file, cb) => cb(null, path.join(__dirname, '../../uploads/logos/')),
   filename: (req, file, cb) => {
-    const unique = `logo-${req.user.id}-${Date.now()}${path.extname(file.originalname)}`;
-    cb(null, unique);
+    const ext = MIME_TO_EXT[file.mimetype] || '.jpg';
+    cb(null, `logo-${req.user.id}-${Date.now()}${ext}`);
   },
 });
 
 const uploadLogo_multer = multer({
   storage: logoStorage,
   limits: { fileSize: 2 * 1024 * 1024 },
-  fileFilter: async (req, file, cb) => {
+  fileFilter: (req, file, cb) => {
     const allowed = ['image/jpeg', 'image/png', 'image/webp'];
     if (!allowed.includes(file.mimetype)) {
       return cb(new Error('Solo se permiten imágenes JPG, PNG o WEBP.'));

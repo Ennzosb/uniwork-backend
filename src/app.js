@@ -76,6 +76,11 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok', message: 'UniWork API running' });
 });
 
+// 404 handler — devuelve JSON en vez de HTML
+app.use((req, res) => {
+  res.status(404).json({ message: 'Ruta no encontrada.' });
+});
+
 app.use(errorHandler);
 
 module.exports = app;

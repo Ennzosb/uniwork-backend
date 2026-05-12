@@ -12,8 +12,8 @@ const applySchema = Joi.object({
 });
 
 const updateStatusSchema = Joi.object({
-  status: Joi.string().valid('pending', 'reviewing', 'accepted', 'rejected').required().messages({
-    'any.only': 'El estado debe ser pending, reviewing, accepted o rejected.',
+  status: Joi.string().valid('sent', 'reviewing', 'interview', 'accepted', 'rejected').required().messages({
+    'any.only': 'Estado inválido.',
     'any.required': 'El estado es requerido.',
   }),
 });

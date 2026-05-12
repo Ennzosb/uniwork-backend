@@ -2,6 +2,8 @@ const { User, StudentProfile, CompanyProfile, JobOffer, Application, Report } = 
 const { Op } = require('sequelize');
 const parsePagination = require('../middlewares/pagination.helper');
 
+const VALID_ROLES = ['student', 'company', 'admin'];
+
 const getStats = async (req, res, next) => {
   try {
     const [totalStudents, totalCompanies, totalOffers, totalApplications, pendingReports] = await Promise.all([
@@ -22,7 +24,14 @@ const getUsers = async (req, res, next) => {
   try {
     const { role } = req.query;
     const { page, limit, offset } = parsePagination(req.query);
-    const where = role ? { role } : {};
+
+    const where = {};
+    if (role) {
+      if (!VALID_ROLES.includes(role)) {
+        return res.status(400).json({ message: 'Rol inválido.' });
+      }
+      where.role = role;
+    }
 
     const { count, rows } = await User.findAndCountAll({
       where,
@@ -56,7 +65,6 @@ const toggleUserStatus = async (req, res, next) => {
 
     const newStatus = !user.isActive;
 
-    // Si se suspende, invalidar todos sus tokens incrementando tokenVersion
     if (!newStatus) {
       user.tokenVersion = (user.tokenVersion || 0) + 1;
     }

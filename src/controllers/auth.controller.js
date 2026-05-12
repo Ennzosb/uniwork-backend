@@ -1,8 +1,8 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { User, StudentProfile, CompanyProfile } = require('../models');
+const { sequelize } = require('../models');
 
-// tokenVersion incluido en el payload para permitir invalidación de tokens
 const generateToken = (user) => {
   return jwt.sign(
     { id: user.id, role: user.role, tokenVersion: user.tokenVersion },
@@ -14,27 +14,43 @@ const generateToken = (user) => {
 const register = async (req, res, next) => {
   try {
     const { email, password, role, firstName, lastName, companyName } = req.body;
+    const normalizedEmail = email.toLowerCase().trim();
 
-    const existingUser = await User.findOne({ where: { email } });
+    const existingUser = await User.findOne({ where: { email: normalizedEmail } });
     if (existingUser) {
       return res.status(409).json({ message: 'El email ya está registrado.' });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
-    const user = await User.create({ email, password: hashedPassword, role });
 
-    if (role === 'student') {
-      await StudentProfile.create({ userId: user.id, firstName, lastName });
-    } else if (role === 'company') {
-      await CompanyProfile.create({ userId: user.id, companyName });
-    }
+    // Transaction: si falla la creación del perfil, el User se revierte
+    const result = await sequelize.transaction(async (t) => {
+      const user = await User.create(
+        { email: normalizedEmail, password: hashedPassword, role },
+        { transaction: t }
+      );
 
-    const token = generateToken(user);
+      if (role === 'student') {
+        await StudentProfile.create(
+          { userId: user.id, firstName, lastName },
+          { transaction: t }
+        );
+      } else if (role === 'company') {
+        await CompanyProfile.create(
+          { userId: user.id, companyName },
+          { transaction: t }
+        );
+      }
+
+      return user;
+    });
+
+    const token = generateToken(result);
 
     return res.status(201).json({
       message: 'Usuario registrado exitosamente.',
       token,
-      user: { id: user.id, email: user.email, role: user.role },
+      user: { id: result.id, email: result.email, role: result.role },
     });
   } catch (error) {
     next(error);
@@ -44,25 +60,26 @@ const register = async (req, res, next) => {
 const login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
+    const normalizedEmail = email.toLowerCase().trim();
 
-    const user = await User.findOne({ where: { email } });
+    const user = await User.findOne({ where: { email: normalizedEmail } });
     if (!user) {
       return res.status(401).json({ message: 'Credenciales inválidas.' });
     }
 
     if (!user.isActive) {
-      return res.status(403).json({ message: 'Tu cuenta está suspendida.' });
+      return res.status(403).json({ message: 'Cuenta suspendida. Contactá al administrador.' });
     }
 
-    const isValidPassword = await bcrypt.compare(password, user.password);
-    if (!isValidPassword) {
+    const isValid = await bcrypt.compare(password, user.password);
+    if (!isValid) {
       return res.status(401).json({ message: 'Credenciales inválidas.' });
     }
 
     const token = generateToken(user);
 
     return res.status(200).json({
-      message: 'Inicio de sesión exitoso.',
+      message: 'Login exitoso.',
       token,
       user: { id: user.id, email: user.email, role: user.role },
     });
@@ -77,9 +94,15 @@ const getMe = async (req, res, next) => {
     let profile = null;
 
     if (user.role === 'student') {
-      profile = await StudentProfile.findOne({ where: { userId: user.id } });
+      profile = await StudentProfile.findOne({
+        where: { userId: user.id },
+        attributes: { exclude: ['cvPath', 'avatarPath'] },
+      });
     } else if (user.role === 'company') {
-      profile = await CompanyProfile.findOne({ where: { userId: user.id } });
+      profile = await CompanyProfile.findOne({
+        where: { userId: user.id },
+        attributes: { exclude: ['logoPath'] },
+      });
     }
 
     return res.status(200).json({
@@ -96,17 +119,19 @@ const changePassword = async (req, res, next) => {
     const { currentPassword, newPassword } = req.body;
     const user = await User.findByPk(req.user.id);
 
+    if (!user) {
+      return res.status(404).json({ message: 'Usuario no encontrado.' });
+    }
+
     const isValid = await bcrypt.compare(currentPassword, user.password);
     if (!isValid) {
       return res.status(401).json({ message: 'La contraseña actual es incorrecta.' });
     }
 
-    // Incrementar tokenVersion invalida todos los tokens anteriores emitidos
     user.password = await bcrypt.hash(newPassword, 10);
     user.tokenVersion = (user.tokenVersion || 0) + 1;
     await user.save();
 
-    // Devolver nuevo token para que la sesión actual siga activa
     const newToken = generateToken(user);
 
     return res.status(200).json({
@@ -122,6 +147,14 @@ const deleteAccount = async (req, res, next) => {
   try {
     const { password } = req.body;
     const user = await User.findByPk(req.user.id);
+
+    if (!user) {
+      return res.status(404).json({ message: 'Usuario no encontrado.' });
+    }
+
+    if (user.role === 'admin') {
+      return res.status(403).json({ message: 'Los administradores no pueden eliminar su propia cuenta.' });
+    }
 
     const isValid = await bcrypt.compare(password, user.password);
     if (!isValid) {
