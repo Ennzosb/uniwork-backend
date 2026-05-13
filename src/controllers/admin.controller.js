@@ -7,15 +7,28 @@ const VALID_CATEGORIES = ['flexible', 'internship'];
 
 const getStats = async (req, res, next) => {
   try {
-    const [totalStudents, totalCompanies, totalOffers, totalApplications, pendingReports] = await Promise.all([
+    const [totalStudents, totalCompanies, totalOffers, totalApplications, pendingReports, verifiedCompanies] = await Promise.all([
       User.count({ where: { role: 'student' } }),
       User.count({ where: { role: 'company' } }),
       JobOffer.count({ where: { isActive: true } }),
       Application.count(),
       Report.count({ where: { status: 'pending' } }),
+      CompanyProfile.count({ where: { isVerified: true } }),
     ]);
 
-    return res.status(200).json({ totalStudents, totalCompanies, totalOffers, totalApplications, pendingReports });
+    const totalUsers = totalStudents + totalCompanies;
+    const pendingCompanies = totalCompanies - verifiedCompanies;
+
+    return res.status(200).json({
+      totalUsers,
+      totalStudents,
+      totalCompanies,
+      verifiedCompanies,
+      pendingCompanies,
+      totalOffers,
+      totalApplications,
+      pendingReports,
+    });
   } catch (error) {
     next(error);
   }
@@ -37,6 +50,10 @@ const getUsers = async (req, res, next) => {
     const { count, rows } = await User.findAndCountAll({
       where,
       attributes: { exclude: ['password'] },
+      include: [
+        { model: CompanyProfile, as: 'companyProfile', attributes: ['companyName', 'isVerified'] },
+        { model: StudentProfile, as: 'studentProfile', attributes: ['firstName', 'lastName'] },
+      ],
       limit,
       offset,
       order: [['createdAt', 'DESC']],
@@ -106,13 +123,15 @@ const deleteUser = async (req, res, next) => {
 
 const verifyCompany = async (req, res, next) => {
   try {
-    const company = await CompanyProfile.findByPk(req.params.id);
+    const user = await User.findByPk(req.params.id, {
+      include: [{ model: CompanyProfile, as: 'companyProfile' }],
+    });
 
-    if (!company) {
+    if (!user || !user.companyProfile) {
       return res.status(404).json({ message: 'Empresa no encontrada.' });
     }
 
-    await company.update({ isVerified: true });
+    await user.companyProfile.update({ isVerified: true });
 
     return res.status(200).json({ message: 'Empresa verificada exitosamente.' });
   } catch (error) {
@@ -130,6 +149,7 @@ const getReports = async (req, res, next) => {
 
     const { count, rows } = await Report.findAndCountAll({
       where: { status: safeStatus },
+      include: [{ model: JobOffer, as: 'offer', attributes: ['id', 'title'] }],
       order: [['createdAt', 'DESC']],
       limit,
       offset,
