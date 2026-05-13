@@ -33,6 +33,7 @@ SavedOffer.belongsTo(JobOffer, { foreignKey: 'jobOfferId', as: 'jobOffer' });
 
 Notification.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 Report.belongsTo(User, { foreignKey: 'reportedBy', as: 'reporter' });
+Report.belongsTo(JobOffer, { foreignKey: 'targetId', as: 'offer', constraints: false });
 
 module.exports = {
   sequelize,

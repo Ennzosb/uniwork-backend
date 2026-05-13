@@ -113,7 +113,18 @@ const deleteUser = async (req, res, next) => {
       return res.status(403).json({ message: 'No se puede eliminar un administrador.' });
     }
 
-    await user.destroy();
+    // Soft delete: desactivar usuario e invalidar token
+    user.isActive = false;
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
+    await user.save();
+
+    // Si es empresa, desactivar todas sus ofertas activas
+    if (user.role === 'company') {
+      const company = await CompanyProfile.findOne({ where: { userId: user.id } });
+      if (company) {
+        await JobOffer.update({ isActive: false }, { where: { companyId: company.id, isActive: true } });
+      }
+    }
 
     return res.status(200).json({ message: 'Usuario eliminado exitosamente.' });
   } catch (error) {
@@ -232,7 +243,7 @@ const deleteOffer = async (req, res, next) => {
       return res.status(404).json({ message: 'Oferta no encontrada.' });
     }
 
-    await offer.destroy();
+    await offer.update({ isActive: false });
 
     return res.status(200).json({ message: 'Oferta eliminada exitosamente.' });
   } catch (error) {

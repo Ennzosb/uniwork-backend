@@ -3,7 +3,6 @@ const parsePagination = require('../middlewares/pagination.helper');
 
 const apply = async (req, res, next) => {
   try {
-    console.log('req.body:', req.body)
     const student = await StudentProfile.findOne({ where: { userId: req.user.id } });
     if (!student) return res.status(404).json({ message: 'Perfil de estudiante no encontrado.' });
 
