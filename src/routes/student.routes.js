@@ -3,9 +3,11 @@ const router = express.Router();
 const Joi = require('joi');
 const multer = require('multer');
 const path = require('path');
+const fs = require('fs');
 const { authenticate, authorize } = require('../middlewares/auth.middleware');
 const validate = require('../middlewares/validate.middleware');
 const { getProfile, updateProfile, uploadCV, uploadAvatar } = require('../controllers/student.controller');
+const { StudentProfile, Application, CompanyProfile } = require('../models');
 
 const MIME_TO_EXT = {
   'application/pdf': '.pdf',
@@ -68,5 +70,32 @@ router.get('/profile', authenticate, authorize('student'), getProfile);
 router.put('/profile', authenticate, authorize('student'), validate(updateProfileSchema), updateProfile);
 router.post('/profile/cv', authenticate, authorize('student'), uploadCV_multer.single('cv'), uploadCV);
 router.post('/profile/avatar', authenticate, authorize('student'), uploadAvatar_multer.single('avatar'), uploadAvatar);
+
+router.get('/:studentId/cv', authenticate, authorize('company'), async (req, res, next) => {
+  try {
+    const company = await CompanyProfile.findOne({ where: { userId: req.user.id } });
+    if (!company) return res.status(403).json({ message: 'Acceso denegado.' });
+
+    const hasApplication = await Application.findOne({
+      where: { studentId: req.params.studentId },
+      include: [{ association: 'jobOffer', where: { companyId: company.id } }],
+    });
+
+    if (!hasApplication) return res.status(403).json({ message: 'No tenés acceso al CV de este estudiante.' });
+
+    const student = await StudentProfile.findByPk(req.params.studentId);
+    if (!student || !student.cvPath) {
+      return res.status(404).json({ message: 'CV no disponible.' });
+    }
+
+    if (!fs.existsSync(student.cvPath)) {
+      return res.status(404).json({ message: 'Archivo no encontrado.' });
+    }
+
+    res.download(student.cvPath, student.cvFileName || 'CV.pdf');
+  } catch (error) {
+    next(error);
+  }
+});
 
 module.exports = router;

@@ -8,12 +8,15 @@ const VALID_CATEGORIES = ['flexible', 'internship'];
 const getStats = async (req, res, next) => {
   try {
     const [totalStudents, totalCompanies, totalOffers, totalApplications, pendingReports, verifiedCompanies] = await Promise.all([
-      User.count({ where: { role: 'student' } }),
-      User.count({ where: { role: 'company' } }),
+      User.count({ where: { role: 'student', isActive: true } }),
+      User.count({ where: { role: 'company', isActive: true } }),
       JobOffer.count({ where: { isActive: true } }),
       Application.count(),
       Report.count({ where: { status: 'pending' } }),
-      CompanyProfile.count({ where: { isVerified: true } }),
+      CompanyProfile.count({
+        where: { isVerified: true },
+        include: [{ model: User, as: 'user', where: { isActive: true }, attributes: [] }],
+      }),
     ]);
 
     const totalUsers = totalStudents + totalCompanies;
@@ -39,7 +42,7 @@ const getUsers = async (req, res, next) => {
     const { role } = req.query;
     const { page, limit, offset } = parsePagination(req.query);
 
-    const where = {};
+    const where = { isActive: true };
     if (role) {
       if (!VALID_ROLES.includes(role)) {
         return res.status(400).json({ message: 'Rol inválido.' });
@@ -113,12 +116,10 @@ const deleteUser = async (req, res, next) => {
       return res.status(403).json({ message: 'No se puede eliminar un administrador.' });
     }
 
-    // Soft delete: desactivar usuario e invalidar token
     user.isActive = false;
     user.tokenVersion = (user.tokenVersion || 0) + 1;
     await user.save();
 
-    // Si es empresa, desactivar todas sus ofertas activas
     if (user.role === 'company') {
       const company = await CompanyProfile.findOne({ where: { userId: user.id } });
       if (company) {
@@ -198,7 +199,9 @@ const getAllOffers = async (req, res, next) => {
   try {
     const { search, category, isActive } = req.query;
     const { page, limit, offset } = parsePagination(req.query);
-    const where = {};
+    const where = { isActive: true };
+
+    if (isActive !== undefined) where.isActive = isActive === 'true';
 
     if (search) {
       where[Op.or] = [
@@ -213,8 +216,6 @@ const getAllOffers = async (req, res, next) => {
       }
       where.category = category;
     }
-
-    if (isActive !== undefined) where.isActive = isActive === 'true';
 
     const { count, rows } = await JobOffer.findAndCountAll({
       where,

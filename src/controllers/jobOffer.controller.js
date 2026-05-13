@@ -60,7 +60,7 @@ const createOffer = async (req, res, next) => {
 
 const getOffers = async (req, res, next) => {
   try {
-    const { search, city, category, acceptsNoExperience, acceptsStudents, schedule, modality } = req.query;
+    const { search, city, category, acceptsStudents, schedule, modality } = req.query;
     const { page, limit, offset } = parsePagination(req.query);
 
     const where = {
@@ -75,6 +75,7 @@ const getOffers = async (req, res, next) => {
         [Op.or]: [
           { title: { [Op.iLike]: `%${search}%` } },
           { description: { [Op.iLike]: `%${search}%` } },
+          { city: { [Op.iLike]: `%${search}%` } },
         ]
       });
     }
@@ -83,7 +84,6 @@ const getOffers = async (req, res, next) => {
     if (category && VALID_CATEGORIES.includes(category)) where.category = category;
     if (schedule && VALID_SCHEDULES.includes(schedule)) where.schedule = schedule;
     if (modality && VALID_MODALITIES.includes(modality)) where.modality = modality;
-    if (acceptsNoExperience !== undefined) where.acceptsNoExperience = acceptsNoExperience === 'true';
     if (acceptsStudents !== undefined) where.acceptsStudents = acceptsStudents === 'true';
 
     const { count, rows } = await JobOffer.findAndCountAll({

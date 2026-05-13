@@ -94,7 +94,7 @@ const getOfferApplications = async (req, res, next) => {
 
     const applications = await Application.findAll({
       where: { jobOfferId: offer.id },
-      include: [{ model: StudentProfile, as: 'student', attributes: ['firstName', 'lastName', 'career', 'studyYear', 'city'] }],
+      include: [{ model: StudentProfile, as: 'student', attributes: ['id', 'firstName', 'lastName', 'career', 'studyYear', 'city'] }],
       order: [['createdAt', 'DESC']],
     });
 
