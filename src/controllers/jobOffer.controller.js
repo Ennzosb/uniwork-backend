@@ -1,4 +1,4 @@
-const { JobOffer, CompanyProfile, StudentProfile, Notification } = require('../models');
+const { JobOffer, CompanyProfile, StudentProfile, Notification, Application } = require('../models');
 const { Op } = require('sequelize');
 const parsePagination = require('../middlewares/pagination.helper');
 
@@ -6,8 +6,6 @@ const ALLOWED_FIELDS = [
   'title', 'description', 'city', 'modality', 'schedule',
   'salary', 'category', 'tags', 'acceptsNoExperience', 'acceptsStudents', 'expiresAt'
 ];
-
-const NOTIFICATION_LIMIT = 500;
 
 const VALID_CATEGORIES = ['flexible', 'internship'];
 const VALID_SCHEDULES = ['full-time', 'part-time'];
@@ -32,26 +30,6 @@ const createOffer = async (req, res, next) => {
 
     const offer = await JobOffer.create({ ...allowedData, companyId: company.id });
 
-    const studentWhere = {};
-    if (offer.city) studentWhere.city = { [Op.iLike]: `%${offer.city}%` };
-
-    const students = await StudentProfile.findAll({
-      where: studentWhere,
-      attributes: ['userId'],
-      limit: NOTIFICATION_LIMIT,
-    });
-
-    if (students.length > 0) {
-      const notifications = students.map((s) => ({
-        userId: s.userId,
-        type: 'new_offer',
-        title: 'Nueva oferta detectada',
-        message: `${company.companyName} publicó "${offer.title}" en ${offer.city || 'Argentina'}.`,
-        relatedId: offer.id,
-      }));
-      await Notification.bulkCreate(notifications);
-    }
-
     return res.status(201).json({ message: 'Oferta creada exitosamente.', offer });
   } catch (error) {
     next(error);
@@ -60,7 +38,7 @@ const createOffer = async (req, res, next) => {
 
 const getOffers = async (req, res, next) => {
   try {
-    const { search, city, category, acceptsStudents, schedule, modality } = req.query;
+    const { search, city, category, acceptsStudents, schedule, modality, isFeatured } = req.query;
     const { page, limit, offset } = parsePagination(req.query);
 
     const where = {
@@ -85,6 +63,7 @@ const getOffers = async (req, res, next) => {
     if (schedule && VALID_SCHEDULES.includes(schedule)) where.schedule = schedule;
     if (modality && VALID_MODALITIES.includes(modality)) where.modality = modality;
     if (acceptsStudents !== undefined) where.acceptsStudents = acceptsStudents === 'true';
+    if (isFeatured === 'true') where.isFeatured = true;
 
     const { count, rows } = await JobOffer.findAndCountAll({
       where,
@@ -112,11 +91,11 @@ const getOfferById = async (req, res, next) => {
     });
 
     if (!offer || !offer.isActive) {
-      return res.status(404).json({ message: 'Oferta no encontrada.' });
+      return res.status(404).json({ message: 'Oferta no disponible.' });
     }
 
     if (offer.expiresAt && offer.expiresAt < new Date()) {
-      return res.status(404).json({ message: 'Oferta no encontrada.' });
+      return res.status(404).json({ message: 'Oferta no disponible.' });
     }
 
     return res.status(200).json({ offer });
@@ -167,6 +146,11 @@ const deleteOffer = async (req, res, next) => {
     }
 
     await offer.update({ isActive: false });
+
+    await Application.update(
+      { status: 'closed' },
+      { where: { jobOfferId: offer.id, status: ['sent', 'reviewing', 'interview'] } }
+    );
 
     return res.status(200).json({ message: 'Oferta eliminada exitosamente.' });
   } catch (error) {

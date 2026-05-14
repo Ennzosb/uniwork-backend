@@ -1,5 +1,6 @@
 const { Application, JobOffer, StudentProfile, CompanyProfile, Notification, User } = require('../models');
 const parsePagination = require('../middlewares/pagination.helper');
+const { pruneNotifications } = require('./notification.controller');
 
 const apply = async (req, res, next) => {
   try {
@@ -40,8 +41,9 @@ const apply = async (req, res, next) => {
           type: 'application_update',
           title: 'Nueva postulación recibida',
           message: `${student.firstName} ${student.lastName} se postuló a "${offer.title}".`,
-          relatedId: application.id,
+          relatedId: offer.id, // jobOfferId para navegar a candidatos
         });
+        await pruneNotifications(companyUser.id);
       }
     }
 
@@ -124,7 +126,7 @@ const updateApplicationStatus = async (req, res, next) => {
 
     const statusMessages = {
       reviewing: 'Tu postulación está siendo revisada.',
-      interview: '¡Te invitamos a una entrevista!',
+      interview: '¡Te invitaron a una entrevista!',
       accepted: '¡Felicitaciones! Tu postulación fue aceptada.',
       rejected: 'Tu postulación no fue seleccionada en esta ocasión.',
     };
@@ -137,8 +139,9 @@ const updateApplicationStatus = async (req, res, next) => {
           type: 'application_update',
           title: 'Actualización de tu postulación',
           message: `${application.jobOffer.title}: ${statusMessages[req.body.status]}`,
-          relatedId: application.id,
+          relatedId: application.jobOfferId, // jobOfferId para navegar a la oferta
         });
+        await pruneNotifications(studentUser.id);
       }
     }
 

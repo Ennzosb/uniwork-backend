@@ -199,15 +199,11 @@ const getAllOffers = async (req, res, next) => {
   try {
     const { search, category, isActive } = req.query;
     const { page, limit, offset } = parsePagination(req.query);
-    const where = { isActive: true };
+    const where = {};
+    const companyWhere = search ? { companyName: { [Op.iLike]: `%${search}%` } } : undefined;
 
-    if (isActive !== undefined) where.isActive = isActive === 'true';
-
-    if (search) {
-      where[Op.or] = [
-        { title: { [Op.iLike]: `%${search}%` } },
-        { description: { [Op.iLike]: `%${search}%` } },
-      ];
+    if (isActive !== undefined) {
+      where.isActive = isActive === 'true';
     }
 
     if (category) {
@@ -217,10 +213,31 @@ const getAllOffers = async (req, res, next) => {
       where.category = category;
     }
 
+    // Buscar por título O por empresa
+    const includeCompany = {
+      model: CompanyProfile,
+      as: 'company',
+      attributes: ['companyName', 'city'],
+    };
+
+    if (search) {
+      // Traemos todas las companyIds que coincidan con el search
+      const matchingCompanies = await CompanyProfile.findAll({
+        where: { companyName: { [Op.iLike]: `%${search}%` } },
+        attributes: ['id'],
+      });
+      const companyIds = matchingCompanies.map(c => c.id);
+
+      where[Op.or] = [
+        { title: { [Op.iLike]: `%${search}%` } },
+        ...(companyIds.length > 0 ? [{ companyId: { [Op.in]: companyIds } }] : []),
+      ];
+    }
+
     const { count, rows } = await JobOffer.findAndCountAll({
       where,
-      include: [{ model: CompanyProfile, as: 'company', attributes: ['companyName', 'city'] }],
-      order: [['createdAt', 'DESC']],
+      include: [includeCompany],
+      order: [['isFeatured', 'DESC'], ['createdAt', 'DESC']],
       limit,
       offset,
     });

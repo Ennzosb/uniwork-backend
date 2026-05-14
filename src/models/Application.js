@@ -24,7 +24,7 @@ const Application = sequelize.define('Application', {
     },
   },
   status: {
-    type: DataTypes.ENUM('sent', 'reviewing', 'interview', 'rejected', 'accepted'),
+    type: DataTypes.ENUM('sent', 'reviewing', 'interview', 'rejected', 'accepted', 'closed'),
     defaultValue: 'sent',
   },
   coverLetter: {
