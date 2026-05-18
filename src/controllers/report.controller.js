@@ -1,4 +1,4 @@
-const { Report } = require('../models');
+const { Report, JobOffer, User } = require('../models');
 
 const createReport = async (req, res, next) => {
   try {
@@ -6,6 +6,18 @@ const createReport = async (req, res, next) => {
 
     if (type === 'user' && parseInt(targetId) === req.user.id) {
       return res.status(400).json({ message: 'No podés reportarte a vos mismo.' });
+    }
+
+    if (type === 'offer') {
+      const offer = await JobOffer.findByPk(targetId);
+      if (!offer || !offer.isActive) {
+        return res.status(404).json({ message: 'Oferta no encontrada.' });
+      }
+    } else if (type === 'user') {
+      const target = await User.findByPk(targetId);
+      if (!target || !target.isActive) {
+        return res.status(404).json({ message: 'Usuario no encontrado.' });
+      }
     }
 
     const report = await Report.create({

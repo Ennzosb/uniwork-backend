@@ -139,8 +139,8 @@ const verifyCompany = async (req, res, next) => {
       include: [{ model: CompanyProfile, as: 'companyProfile' }],
     });
 
-    if (!user || !user.companyProfile) {
-      return res.status(404).json({ message: 'Empresa no encontrada.' });
+    if (!user || user.role !== 'company' || !user.isActive || !user.companyProfile) {
+      return res.status(404).json({ message: 'Empresa activa no encontrada.' });
     }
 
     await user.companyProfile.update({ isVerified: true });
@@ -200,7 +200,6 @@ const getAllOffers = async (req, res, next) => {
     const { search, category, isActive } = req.query;
     const { page, limit, offset } = parsePagination(req.query);
     const where = {};
-    const companyWhere = search ? { companyName: { [Op.iLike]: `%${search}%` } } : undefined;
 
     if (isActive !== undefined) {
       where.isActive = isActive === 'true';
@@ -213,7 +212,6 @@ const getAllOffers = async (req, res, next) => {
       where.category = category;
     }
 
-    // Buscar por título O por empresa
     const includeCompany = {
       model: CompanyProfile,
       as: 'company',
@@ -221,7 +219,6 @@ const getAllOffers = async (req, res, next) => {
     };
 
     if (search) {
-      // Traemos todas las companyIds que coincidan con el search
       const matchingCompanies = await CompanyProfile.findAll({
         where: { companyName: { [Op.iLike]: `%${search}%` } },
         attributes: ['id'],

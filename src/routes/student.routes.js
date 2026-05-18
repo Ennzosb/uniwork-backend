@@ -92,7 +92,10 @@ router.get('/:studentId/cv', authenticate, authorize('company'), async (req, res
       return res.status(404).json({ message: 'Archivo no encontrado.' });
     }
 
-    res.download(student.cvPath, student.cvFileName || 'CV.pdf');
+    const safeFilename = (student.cvFileName || 'CV.pdf')
+      .replace(/[^a-zA-Z0-9_\-. ]/g, '_')
+      .substring(0, 104);
+    res.download(student.cvPath, safeFilename);
   } catch (error) {
     next(error);
   }

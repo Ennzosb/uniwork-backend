@@ -1,9 +1,18 @@
 const { StudentProfile, User } = require('../models');
 const { fileTypeFromFile } = require('file-type');
 const fs = require('fs');
+const path = require('path');
 
 const ALLOWED_CV_TYPES = ['application/pdf'];
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+const sanitizeFilename = (name) => {
+  const ext = path.extname(name).toLowerCase();
+  const base = path.basename(name, ext)
+    .replace(/[^a-zA-Z0-9_\-. ]/g, '_')
+    .substring(0, 100);
+  return `${base}${ext}`;
+};
 
 const getProfile = async (req, res, next) => {
   try {
@@ -67,14 +76,16 @@ const uploadCV = async (req, res, next) => {
       try { fs.unlinkSync(profile.cvPath); } catch (_) {}
     }
 
+    const safeName = sanitizeFilename(req.file.originalname);
+
     await profile.update({
-      cvFileName: req.file.originalname,
+      cvFileName: safeName,
       cvPath: req.file.path,
     });
 
     return res.status(200).json({
       message: 'CV subido exitosamente.',
-      cvFileName: req.file.originalname,
+      cvFileName: safeName,
     });
   } catch (error) {
     if (req.file) try { fs.unlinkSync(req.file.path); } catch (_) {}

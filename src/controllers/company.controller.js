@@ -11,6 +11,7 @@ const getProfile = async (req, res, next) => {
   try {
     const profile = await CompanyProfile.findOne({
       where: { userId: req.user.id },
+      attributes: { exclude: ['logoPath'] },
       include: [{ model: User, as: 'user', attributes: ['email'] }],
     });
 

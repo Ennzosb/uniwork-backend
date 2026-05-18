@@ -19,19 +19,14 @@ const apply = async (req, res, next) => {
       return res.status(404).json({ message: 'Oferta no encontrada.' });
     }
 
-    const existing = await Application.findOne({
+    const [application, created] = await Application.findOrCreate({
       where: { studentId: student.id, jobOfferId: offer.id },
+      defaults: { coverLetter: req.body.coverLetter || null },
     });
 
-    if (existing) {
+    if (!created) {
       return res.status(409).json({ message: 'Ya te postulaste a esta oferta.' });
     }
-
-    const application = await Application.create({
-      studentId: student.id,
-      jobOfferId: offer.id,
-      coverLetter: req.body.coverLetter || null,
-    });
 
     if (offer.company) {
       const companyUser = await User.findByPk(offer.company.userId);
@@ -41,7 +36,7 @@ const apply = async (req, res, next) => {
           type: 'application_update',
           title: 'Nueva postulación recibida',
           message: `${student.firstName} ${student.lastName} se postuló a "${offer.title}".`,
-          relatedId: offer.id, // jobOfferId para navegar a candidatos
+          relatedId: offer.id,
         });
         await pruneNotifications(companyUser.id);
       }
@@ -139,7 +134,7 @@ const updateApplicationStatus = async (req, res, next) => {
           type: 'application_update',
           title: 'Actualización de tu postulación',
           message: `${application.jobOffer.title}: ${statusMessages[req.body.status]}`,
-          relatedId: application.jobOfferId, // jobOfferId para navegar a la oferta
+          relatedId: application.jobOfferId,
         });
         await pruneNotifications(studentUser.id);
       }

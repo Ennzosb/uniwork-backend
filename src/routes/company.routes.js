@@ -37,9 +37,13 @@ const updateProfileSchema = Joi.object({
   companyName: Joi.string().min(1).max(100),
   description: Joi.string().max(1000).allow('', null),
   industry: Joi.string().max(100).allow('', null),
-  website: Joi.string().allow('', null),
+  website: Joi.string().uri({ scheme: ['http', 'https'] }).max(255).allow('', null).messages({
+    'string.uri': 'El sitio web debe ser una URL válida (http o https).',
+  }),
   city: Joi.string().max(100).allow('', null),
-  contactEmail: Joi.string().allow('', null),
+  contactEmail: Joi.string().email().max(100).allow('', null).messages({
+    'string.email': 'El email de contacto no es válido.',
+  }),
 }).min(1).messages({ 'object.min': 'Debe enviar al menos un campo para actualizar.' });
 
 router.get('/profile', authenticate, authorize('company'), getProfile);
