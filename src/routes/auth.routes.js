@@ -5,15 +5,24 @@ const validate = require('../middlewares/validate.middleware');
 const { authenticate } = require('../middlewares/auth.middleware');
 const { register, login, getMe, changePassword, deleteAccount } = require('../controllers/auth.controller');
 
+const passwordPolicy = Joi.string()
+  .min(8)
+  .max(128)
+  .pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?])/)
+  .required()
+  .messages({
+    'string.min': 'La contraseña debe tener al menos 8 caracteres.',
+    'string.max': 'La contraseña no puede superar los 128 caracteres.',
+    'string.pattern.base': 'La contraseña debe tener mayúsculas, minúsculas, un número y un símbolo.',
+    'any.required': 'La contraseña es requerida.',
+  });
+
 const registerSchema = Joi.object({
   email: Joi.string().email().required().messages({
     'string.email': 'El email no es válido.',
     'any.required': 'El email es requerido.',
   }),
-  password: Joi.string().min(6).required().messages({
-    'string.min': 'La contraseña debe tener al menos 6 caracteres.',
-    'any.required': 'La contraseña es requerida.',
-  }),
+  password: passwordPolicy,
   role: Joi.string().valid('student', 'company').required().messages({
     'any.only': 'El rol debe ser student o company.',
     'any.required': 'El rol es requerido.',
@@ -46,10 +55,11 @@ const changePasswordSchema = Joi.object({
   currentPassword: Joi.string().required().messages({
     'any.required': 'La contraseña actual es requerida.',
   }),
-  newPassword: Joi.string().min(6).required()
+  newPassword: passwordPolicy
     .invalid(Joi.ref('currentPassword'))
     .messages({
-      'string.min': 'La nueva contraseña debe tener al menos 6 caracteres.',
+      'string.min': 'La nueva contraseña debe tener al menos 8 caracteres.',
+      'string.pattern.base': 'La nueva contraseña debe tener mayúsculas, minúsculas, un número y un símbolo.',
       'any.required': 'La nueva contraseña es requerida.',
       'any.invalid': 'La nueva contraseña debe ser diferente a la actual.',
     }),
