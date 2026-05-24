@@ -197,13 +197,9 @@ const resolveReport = async (req, res, next) => {
 
 const getAllOffers = async (req, res, next) => {
   try {
-    const { search, category, isActive } = req.query;
+    const { search, category } = req.query;
     const { page, limit, offset } = parsePagination(req.query);
-    const where = {};
-
-    if (isActive !== undefined) {
-      where.isActive = isActive === 'true';
-    }
+    const where = { isActive: true };
 
     if (category) {
       if (!VALID_CATEGORIES.includes(category)) {
@@ -258,7 +254,7 @@ const deleteOffer = async (req, res, next) => {
       return res.status(404).json({ message: 'Oferta no encontrada.' });
     }
 
-    await offer.update({ isActive: false });
+    await offer.destroy();
 
     return res.status(200).json({ message: 'Oferta eliminada exitosamente.' });
   } catch (error) {

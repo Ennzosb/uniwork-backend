@@ -18,7 +18,7 @@ const authenticate = async (req, res, next) => {
       return res.status(401).json({ message: 'Usuario no autorizado.' });
     }
 
-    // Si tokenVersion no coincide, el token fue invalidado (cambio de contraseña, etc.)
+    
     if (decoded.tokenVersion !== user.tokenVersion) {
       return res.status(401).json({ message: 'Sesión expirada. Iniciá sesión nuevamente.' });
     }

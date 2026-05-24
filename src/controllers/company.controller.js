@@ -58,7 +58,7 @@ const getMyOffers = async (req, res, next) => {
     const { page, limit, offset } = parsePagination(req.query);
 
     const { count, rows } = await JobOffer.findAndCountAll({
-      where: { companyId: company.id },
+      where: { companyId: company.id, isActive: true },
       include: [{ model: Application, as: 'applications', attributes: ['id'] }],
       order: [['createdAt', 'DESC']],
       limit,
@@ -68,7 +68,7 @@ const getMyOffers = async (req, res, next) => {
     const offers = rows.map(o => ({
       ...o.toJSON(),
       applications_count: o.applications ? o.applications.length : 0,
-    }))
+    }));
 
     return res.status(200).json({
       total: count,
