@@ -28,6 +28,10 @@ const createOffer = async (req, res, next) => {
       if (req.body[field] !== undefined) allowedData[field] = req.body[field];
     });
 
+    if (req.body.status !== undefined) {
+      allowedData.isActive = req.body.status === 'active';
+    }
+
     const offer = await JobOffer.create({ ...allowedData, companyId: company.id });
 
     return res.status(201).json({ message: 'Oferta creada exitosamente.', offer });
@@ -122,6 +126,10 @@ const updateOffer = async (req, res, next) => {
     ALLOWED_FIELDS.forEach(field => {
       if (req.body[field] !== undefined) allowedData[field] = req.body[field];
     });
+
+    if (req.body.status !== undefined) {
+      allowedData.isActive = req.body.status === 'active';
+    }
 
     await offer.update(allowedData);
 

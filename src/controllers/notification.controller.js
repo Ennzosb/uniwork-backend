@@ -29,8 +29,8 @@ const pruneNotifications = async (userId) => {
     });
 
     await Notification.destroy({ where: { id: oldestUnread.map(n => n.id) } });
-  } catch (err) {
-    console.error(`pruneNotifications failed for user ${userId}:`, err.message);
+  } catch {
+    // silencioso en producción
   }
 };
 
