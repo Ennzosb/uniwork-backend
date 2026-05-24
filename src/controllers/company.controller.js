@@ -99,6 +99,7 @@ const searchCandidates = async (req, res, next) => {
     const { count, rows } = await StudentProfile.findAndCountAll({
       where,
       attributes: ['id', 'firstName', 'lastName', 'career', 'studyYear', 'city', 'availability', 'institution', 'bio'],
+      include: [{ model: User, as: 'user', attributes: ['email'] }],
       order: [['createdAt', 'DESC']],
       limit,
       offset,

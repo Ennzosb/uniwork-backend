@@ -117,6 +117,10 @@ const updateApplicationStatus = async (req, res, next) => {
       return res.status(404).json({ message: 'Postulación no encontrada.' });
     }
 
+    if (application.jobOfferId !== parseInt(req.params.id)) {
+      return res.status(404).json({ message: 'Postulación no encontrada.' });
+    }
+
     await application.update({ status: req.body.status });
 
     const statusMessages = {

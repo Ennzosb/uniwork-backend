@@ -204,4 +204,20 @@ const deleteAccount = async (req, res, next) => {
   }
 };
 
-module.exports = { register, login, getMe, changePassword, changeEmail, deleteAccount };
+const logout = async (req, res, next) => {
+  try {
+    const user = await User.findByPk(req.user.id);
+    if (!user) {
+      return res.status(404).json({ message: 'Usuario no encontrado.' });
+    }
+
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
+    await user.save();
+
+    return res.status(200).json({ message: 'Sesión cerrada exitosamente.' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { register, login, getMe, changePassword, changeEmail, deleteAccount, logout };

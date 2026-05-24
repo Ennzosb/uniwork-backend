@@ -1,9 +1,18 @@
 const express = require('express');
 const router = express.Router();
 const Joi = require('joi');
+const rateLimit = require('express-rate-limit');
 const validate = require('../middlewares/validate.middleware');
 const { authenticate } = require('../middlewares/auth.middleware');
-const { register, login, getMe, changePassword, changeEmail, deleteAccount } = require('../controllers/auth.controller');
+const { register, login, getMe, changePassword, changeEmail, deleteAccount, logout } = require('../controllers/auth.controller');
+
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  message: { error: 'Demasiados intentos. Intentá de nuevo en 15 minutos.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 
 const passwordPolicy = Joi.string()
   .min(8)
@@ -81,9 +90,10 @@ const deleteAccountSchema = Joi.object({
   }),
 });
 
-router.post('/register', validate(registerSchema), register);
-router.post('/login', validate(loginSchema), login);
+router.post('/register', loginLimiter, validate(registerSchema), register);
+router.post('/login', loginLimiter, validate(loginSchema), login);
 router.get('/me', authenticate, getMe);
+router.post('/logout', authenticate, logout);
 router.put('/change-password', authenticate, validate(changePasswordSchema), changePassword);
 router.put('/change-email', authenticate, validate(changeEmailSchema), changeEmail);
 router.delete('/delete-account', authenticate, validate(deleteAccountSchema), deleteAccount);

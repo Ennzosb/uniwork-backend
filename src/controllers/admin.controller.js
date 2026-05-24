@@ -39,10 +39,17 @@ const getStats = async (req, res, next) => {
 
 const getUsers = async (req, res, next) => {
   try {
-    const { role } = req.query;
+    const { role, isActive } = req.query;
     const { page, limit, offset } = parsePagination(req.query);
 
-    const where = { isActive: true };
+    const where = {};
+
+    if (isActive === 'false') {
+      where.isActive = false;
+    } else {
+      where.isActive = true;
+    }
+
     if (role) {
       if (!VALID_ROLES.includes(role)) {
         return res.status(400).json({ message: 'Rol inválido.' });
@@ -127,7 +134,7 @@ const deleteUser = async (req, res, next) => {
       }
     }
 
-    return res.status(200).json({ message: 'Usuario eliminado exitosamente.' });
+    return res.status(200).json({ message: 'Usuario suspendido exitosamente.' });
   } catch (error) {
     next(error);
   }

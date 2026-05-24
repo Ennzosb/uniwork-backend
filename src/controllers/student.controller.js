@@ -18,6 +18,7 @@ const getProfile = async (req, res, next) => {
   try {
     const profile = await StudentProfile.findOne({
       where: { userId: req.user.id },
+      attributes: { exclude: ['cvPath', 'avatarPath'] },
       include: [{ model: User, as: 'user', attributes: ['email'] }],
     });
 
