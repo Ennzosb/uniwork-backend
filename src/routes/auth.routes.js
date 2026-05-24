@@ -3,7 +3,7 @@ const router = express.Router();
 const Joi = require('joi');
 const validate = require('../middlewares/validate.middleware');
 const { authenticate } = require('../middlewares/auth.middleware');
-const { register, login, getMe, changePassword, deleteAccount } = require('../controllers/auth.controller');
+const { register, login, getMe, changePassword, changeEmail, deleteAccount } = require('../controllers/auth.controller');
 
 const passwordPolicy = Joi.string()
   .min(8)
@@ -65,6 +65,16 @@ const changePasswordSchema = Joi.object({
     }),
 });
 
+const changeEmailSchema = Joi.object({
+  newEmail: Joi.string().email().required().messages({
+    'string.email': 'El email no es válido.',
+    'any.required': 'El nuevo email es requerido.',
+  }),
+  password: Joi.string().required().messages({
+    'any.required': 'La contraseña es requerida.',
+  }),
+});
+
 const deleteAccountSchema = Joi.object({
   password: Joi.string().required().messages({
     'any.required': 'La contraseña es requerida para eliminar la cuenta.',
@@ -75,6 +85,7 @@ router.post('/register', validate(registerSchema), register);
 router.post('/login', validate(loginSchema), login);
 router.get('/me', authenticate, getMe);
 router.put('/change-password', authenticate, validate(changePasswordSchema), changePassword);
+router.put('/change-email', authenticate, validate(changeEmailSchema), changeEmail);
 router.delete('/delete-account', authenticate, validate(deleteAccountSchema), deleteAccount);
 
 module.exports = router;

@@ -23,7 +23,6 @@ const register = async (req, res, next) => {
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Transaction: si falla la creación del perfil, el User se revierte
     const result = await sequelize.transaction(async (t) => {
       const user = await User.create(
         { email: normalizedEmail, password: hashedPassword, role },
@@ -143,6 +142,42 @@ const changePassword = async (req, res, next) => {
   }
 };
 
+const changeEmail = async (req, res, next) => {
+  try {
+    const { newEmail, password } = req.body;
+    const normalizedEmail = newEmail.toLowerCase().trim();
+    const user = await User.findByPk(req.user.id);
+
+    if (!user) {
+      return res.status(404).json({ message: 'Usuario no encontrado.' });
+    }
+
+    const isValid = await bcrypt.compare(password, user.password);
+    if (!isValid) {
+      return res.status(401).json({ message: 'Contraseña incorrecta.' });
+    }
+
+    const existing = await User.findOne({ where: { email: normalizedEmail } });
+    if (existing) {
+      return res.status(409).json({ message: 'El email ya está en uso.' });
+    }
+
+    user.email = normalizedEmail;
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
+    await user.save();
+
+    const newToken = generateToken(user);
+
+    return res.status(200).json({
+      message: 'Email actualizado exitosamente.',
+      token: newToken,
+      user: { id: user.id, email: user.email, role: user.role },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 const deleteAccount = async (req, res, next) => {
   try {
     const { password } = req.body;
@@ -169,4 +204,4 @@ const deleteAccount = async (req, res, next) => {
   }
 };
 
-module.exports = { register, login, getMe, changePassword, deleteAccount };
+module.exports = { register, login, getMe, changePassword, changeEmail, deleteAccount };
