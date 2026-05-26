@@ -58,7 +58,7 @@ const getMyOffers = async (req, res, next) => {
     const { page, limit, offset } = parsePagination(req.query);
 
     const { count, rows } = await JobOffer.findAndCountAll({
-      where: { companyId: company.id, isActive: true },
+      where: { companyId: company.id },
       include: [{ model: Application, as: 'applications', attributes: ['id'] }],
       order: [['createdAt', 'DESC']],
       limit,
@@ -76,6 +76,39 @@ const getMyOffers = async (req, res, next) => {
       totalPages: Math.ceil(count / limit),
       offers,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const toggleOfferStatus = async (req, res, next) => {
+  try {
+    const company = await CompanyProfile.findOne({ where: { userId: req.user.id } });
+
+    if (!company) {
+      return res.status(404).json({ message: 'Perfil no encontrado.' });
+    }
+
+    const offer = await JobOffer.findByPk(req.params.id);
+
+    if (!offer || offer.companyId !== company.id) {
+      return res.status(404).json({ message: 'Oferta no encontrada.' });
+    }
+
+    const newStatus = !offer.isActive;
+
+    if (!newStatus) {
+      // Pausando: cerrar postulaciones activas
+      await Application.update(
+        { status: 'closed' },
+        { where: { jobOfferId: offer.id, status: ['sent', 'reviewing', 'interview'] } }
+      );
+    }
+
+    await offer.update({ isActive: newStatus });
+
+    const action = newStatus ? 'reactivada' : 'pausada';
+    return res.status(200).json({ message: `Oferta ${action} exitosamente.`, offer });
   } catch (error) {
     next(error);
   }
@@ -148,4 +181,4 @@ const uploadLogo = async (req, res, next) => {
   }
 };
 
-module.exports = { getProfile, updateProfile, getMyOffers, searchCandidates, uploadLogo };
+module.exports = { getProfile, updateProfile, getMyOffers, toggleOfferStatus, searchCandidates, uploadLogo };

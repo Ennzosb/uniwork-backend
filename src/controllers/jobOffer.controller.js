@@ -102,7 +102,25 @@ const getOfferById = async (req, res, next) => {
       return res.status(404).json({ message: 'Oferta no disponible.' });
     }
 
-    return res.status(200).json({ offer });
+    let alreadyApplied = false;
+    const authHeader = req.headers.authorization;
+    if (authHeader?.startsWith('Bearer ')) {
+      try {
+        const jwt = require('jsonwebtoken');
+        const { User } = require('../models');
+        const decoded = jwt.verify(authHeader.split(' ')[1], process.env.JWT_SECRET);
+        const user = await User.findByPk(decoded.id);
+        if (user && user.isActive && decoded.tokenVersion === user.tokenVersion && user.role === 'student') {
+          const student = await StudentProfile.findOne({ where: { userId: user.id } });
+          if (student) {
+            const app = await Application.findOne({ where: { studentId: student.id, jobOfferId: offer.id } });
+            alreadyApplied = !!app;
+          }
+        }
+      } catch {} // token ausente o inválido: ignorar
+    }
+
+    return res.status(200).json({ offer: { ...offer.toJSON(), already_applied: alreadyApplied } });
   } catch (error) {
     next(error);
   }

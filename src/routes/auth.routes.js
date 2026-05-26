@@ -8,7 +8,7 @@ const { register, login, getMe, changePassword, changeEmail, deleteAccount, logo
 
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 100,
+  max: 10,
   message: { error: 'Demasiados intentos. Intentá de nuevo en 15 minutos.' },
   standardHeaders: true,
   legacyHeaders: false,
