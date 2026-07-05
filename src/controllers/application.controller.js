@@ -42,6 +42,18 @@ const apply = async (req, res, next) => {
       }
     }
 
+    const studentUser = await User.findByPk(req.user.id);
+    if (studentUser) {
+      await Notification.create({
+        userId: studentUser.id,
+        type: 'application_update',
+        title: 'Postulación enviada',
+        message: `Tu postulación a "${offer.title}" fue enviada exitosamente.`,
+        relatedId: offer.id,
+      });
+      await pruneNotifications(studentUser.id);
+    }
+
     return res.status(201).json({ message: 'Postulación enviada exitosamente.', application });
   } catch (error) {
     next(error);

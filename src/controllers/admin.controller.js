@@ -92,11 +92,7 @@ const toggleUserStatus = async (req, res, next) => {
     }
 
     const newStatus = !user.isActive;
-
-    if (!newStatus) {
-      user.tokenVersion = (user.tokenVersion || 0) + 1;
-    }
-
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
     user.isActive = newStatus;
     await user.save();
 
